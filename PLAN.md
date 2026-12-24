@@ -4,7 +4,7 @@ A fast, native macOS 26 app for browsing Apple Health workouts exported by **Hea
 (HAE), with batch upload to Strava.
 
 **Status:** Phases 0–8 complete and checked by the user. Next: see §1.
-**Last updated:** 2026-10-28.
+**Last updated:** 2026-12-23.
 
 > **Working on this project?** Read `.claude/skills/maxact-development/` first: the HAE data
 > contract, the Xcode tooling limits, and the Strava API facts. **`HISTORY.md`** holds how we got
@@ -34,9 +34,9 @@ run makes no Keychain calls.
 Phases 0–7 are done and verified live. Since then: issues 6 and 8–14 fixed or closed (8: statistics); View ▸ Hide
 Sidebar (⌃⌘S); ⌥⌘U for the Strava check; MaxAct is one window (no tabs, no New Window).
 
-**Next (paused 2026-10-28):** HTTPS at home checked; the user tags **1.0.0**. After
-that, work pauses until HAE ships the fix for 21; 24's live run waits on it. Issue 7 (TrainingPeaks) starts with
-whether its API is open to us at all.
+**Next (2026-12-23):** 1.0.0 is tagged. HAE's export fix (21) is out and measured whole, but
+the same update cuts HTTPS replies short (50), so sync over **HTTP** for now. That unblocks 24's
+live run, and the re-download of repaired workouts (follow-up from 21).
 
 **Still to confirm live:** the exact duplicate-error wording — no real duplicate has been rejected
 yet.
@@ -44,23 +44,22 @@ yet.
 ## 2. Open issues and requests
 
 Numbered independently of the phases: "known issue 8" (summary stats) is not "Phase 8" (polish).
-Fixed or closed issues — 1–20, 22, 23, 25, 26, 27, 29–32, 34, 35, 28, 36–49 — have their diagnoses in `HISTORY.md` §2; what stays open
+Fixed or closed issues — 1–23, 25, 26, 27, 29–32, 34, 35, 28, 36–49 — have their diagnoses in `HISTORY.md` §2; what stays open
 from them is under "Known limitations" below.
 
-**21. Health Auto Export bug report** *(sent by the user 2026-10-14; HAE acknowledged it and asked
-for data; package prepared 2026-10-23)* — two export
-defects behind 18 and 19, on every HAE path (MCP, manual JSON and GPX): Workout-app heart rate comes
-as one average per series sample, and interval workouts' routes as one interval's piece (the Sept
-17 2025 run: interval 3 of 28, 27 s of 42 min — identical in the manual GPX/JSON export). Until
-HAE fixes it, MaxAct fills heart rate from `get_health_metrics` and routes from Strava. **Keep open until HAE fixes it.** Then: re-download the
-affected workouts — the ones issue 22 flags, plus the 17+ with heart rate from `get_health_metrics` —
-check the export's routes and heart rate are whole, and consider retiring the Strava route fallback.
+**50. HAE's HTTPS replies are cut short** *(found 2026-12-23, in the update that fixed 21)* — the
+phone sends a `Content-Length`, then closes before sending it all: the last week's listing
+141,252 → 130,978 bytes on every try, a 3.7 MB detail once in five. MaxAct reports "network
+connection lost". Over HTTP the same requests are whole (6 of 6, and `LiveTLSTests` passes), so
+it's HAE's TLS path, not MaxAct. **Next:** report to HAE; meanwhile sync over HTTP. When HAE fixes
+it, go back to HTTPS — load the new CA first (see "Follow-ups from 48").
 
-The data sent (`~/Downloads/MaxAct-HAE-issue-data.zip`) covers the runs from 2025-09-17, 10-02 and 10-08. Each run has
-HAE's `get_workouts` and `get_health_metrics` replies, unmodified, and a GPX built from Strava's streams. Points inside a
-400 m zone, centred at a random offset of up to 150 m from home, were removed from the GPX. New finding: each
-exported route piece is exactly one entry of the workout's `activities` array, one work interval (index 3 of 28,
-2 of 20, 2 of 8).
+**Follow-up from 21 — re-download the repaired workouts.** HAE's export is now whole (measured on
+the three reported runs), but nothing in the app can re-fetch them: they already have detail, Download
+Detail skips those, and both one-time "mark for re-download" passes have run. Their repaired data is
+accurate (Strava's tracks within metres of HAE's), so this only swaps in HAE's own data and clears
+the repair notes. Option: a third one-time pass marking every series with non-empty
+`SeriesProvenance`. The workarounds themselves stay — they're inert on whole data.
 
 **Follow-up:** XCTest reads an empty label for the inspector's "≈" estimates and the
 incomplete-route note, despite explicit accessibility labels — check with VoiceOver /
@@ -73,8 +72,8 @@ sketches are next loaded (a Statistics visit).
 "Everything" (was "Everything (7 years)") now syncs weekly, newest first, back to 2000. Health
 launched in 2014, but a history imported from Strava can be older. Measured on the phone: an empty
 window costs 0.03–0.2 s and a workout ~2.1 s, so the empty weeks add a minute or two. The panel shows
-"Back to <month year> · N imported". **The live run waits for HAE's fix (21)**, by the user's choice, so
-the re-import gets whole routes and heart rate. Then: check the phone's current address on HAE's
+"Back to <month year> · N imported". The live run waited for HAE's fix (21), now out, so it's
+ready — over **HTTP** until 50 is fixed. Check the phone's current address on HAE's
 Server screen and set it in MaxAct (it changes between networks), run Everything with HAE in front (about 2 hours for ~2,867 workouts by Phase 1's
 count), and check the oldest workout and the count.
 
@@ -90,12 +89,12 @@ replaces in about 0.5 s. Unexplained. Next ideas: whether `Table` builds row vie
 6.5 s on every growth before 44.
 
 **Follow-ups from 48 (HTTPS to HAE):**
-- **Report to HAE:** its server certificate is valid for ten years, so Apple's TLS policy rejects it
-  outright (825-day limit), even with the CA trusted. MaxAct works around it; other Apple clients
-  can't.
-- **Is the CA stable across HAE updates?** It survives network changes and server restarts
-  (measured; see the HAE data contract). If an update makes a new one, every sync fails with "The
-  iPhone's certificate isn't the one MaxAct trusts" until the new CA is loaded.
+- **Load the new CA in MaxAct.** The HAE update of 2026-12 made a new CA, so the pinned one no
+  longer verifies and every HTTPS sync would fail with "The iPhone's certificate isn't the one
+  MaxAct trusts". Exported to `~/Downloads/mcp-ca 2.pem` (SHA-256 `94:D7:26:…:BE:CD`).
+- **The ten-year certificate report is probably moot:** the server certificate is now valid one
+  year. Whether Apple's own SSL policy accepts it now is unmeasured; MaxAct's basic-X509 check
+  doesn't depend on it, so leave it.
 
 Checked and fine in 28:
 - the OAuth `state` and scope checks;

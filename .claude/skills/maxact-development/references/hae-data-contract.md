@@ -231,7 +231,11 @@ workouts, zero exceptions)*. A 5-second bucket holds exactly one Apple Watch rea
 nothing to aggregate. Don't build a min–max band on the assumption that the range means something
 — at this aggregation it is always zero-width. It would only carry information at `"minutes"`.
 
-### Apple Workout-app recordings: the export averages series samples *(measured 2026-10-14)*
+### Apple Workout-app recordings: the export averages series samples *(measured 2026-10-14; fixed by HAE, measured 2026-12-23)*
+
+**Fixed in HAE's 2026-12 update:** `get_workouts` now gives these at 5 s too (523, 556, 353 readings
+for the three reported runs). The fallback below is kept for older HAE versions; it only fires
+when heart rate is under one reading a minute.
 
 The above holds for WorkOutDoors, which stores each reading as its own sample. The **Apple Workout
 app** stores heart rate as HealthKit *series samples* — ~10-minute chunks holding a reading every
@@ -284,8 +288,19 @@ Turning on HTTPS in HAE's server settings offers to **export a CA certificate**.
 - **HAE re-issues the server certificate for the current address; the CA stays the same.** Measured
   2026-10-28: at home the leaf was new (`IP:10.0.0.158`, issued at server start), signed by the
   same CA (SHA-256 `AB:6A:…:23:96`). MaxAct synced with the CA loaded on the work network. So
-  changing networks or restarting the server needs no new CA. Whether an HAE *update* keeps it
-  is unmeasured.
+  changing networks or restarting the server needs no new CA.
+- **An HAE update can replace the CA** *(measured 2026-12-23)*. After the 2026-12 update the leaf
+  no longer verified against the old CA (same subject name, new key); the re-exported CA
+  (`94:D7:26:…:BE:CD`) did. Re-export and reload it after any HAE update. The new server
+  certificate is valid **one year**, not ten, and has no extensions but the IP SAN.
+- **macOS's `/usr/bin/curl` rejects the new certificate** ("format error in certificate's
+  notBefore field"), even with `--cacert`. To probe from a shell: `openssl verify -CAfile <ca>`
+  the leaf from `openssl s_client`, then `curl -k --pinnedpubkey sha256//<leaf key hash>`.
+  MaxAct's pinning (`GuardedSession`) accepts it.
+- **The 2026-12 HAE cuts HTTPS replies short** *(measured 2026-12-23)*: a full `Content-Length`,
+  then the connection closes early — repeatably for some replies (a week's listing, 141,252 →
+  130,978 bytes every time), occasionally for others. `URLSession` reports `-1005` "network
+  connection lost". The same requests over HTTP are whole. Issue 50.
 - **Apple's SSL policy rejects the server certificate even with the CA as sole anchor:** "exceeds
   maximum temporal validity period" (825 days). `GuardedSession` therefore evaluates with
   `SecPolicyCreateBasicX509` (chain to the pinned CA, dates, signatures) and no name check.
@@ -296,7 +311,11 @@ Turning on HTTPS in HAE's server settings offers to **export a CA certificate**.
 - `LiveTLSTests` (`MAXACT_LIVE_HOST=https://…`, `MAXACT_LIVE_CA=<pem>`) times a week's sync, and
   checks that the phone is refused without the pin.
 
-### Interval-style Workout-app routes arrive partial *(measured 2026-10-14)*
+### Interval-style Workout-app routes arrive partial *(measured 2026-10-14; fixed by HAE, measured 2026-12-23)*
+
+**Fixed in HAE's 2026-12 update:** the three reported runs now return their whole routes (100% of
+the workout, within metres of Strava's track). The Strava fill below stays for older HAE versions;
+it only fires on a route covering under half its workout.
 
 For Workout-app recordings with several `activities` (intervals), `get_workouts` with
 `includeRoutes` returned **one piece of the route** — 57 s of a 30-minute run, 26 s of 48 minutes,

@@ -90,7 +90,7 @@ passed as `--ui-testing-seed=40`.
 
 ---
 
-## 2. Fixed or closed known issues (1–20, 22, 23, 25–32, 34–49)
+## 2. Fixed or closed known issues (1–23, 25–32, 34–49)
 
 **1. ~~Average speed and pace include time spent stopped.~~ — done 2026-09-21.**
 
@@ -498,6 +498,26 @@ against the 347 workouts reporting both: the first rule's typical error is 2 m (
 route sum's 5 m (p90 17 m; it under-read the marathon's ascent by 28%). The Oct 12 2025 marathon
 shows ≈ 269 m beside its 268 m ascent (checked on a real copy). Only the inspector; statistics
 still total recorded ascent.
+
+**21. ~~Health Auto Export bug report.~~ — closed 2026-12-23, HAE's fix measured.** — reported by the
+user 2026-10-14, data package sent 2026-10-23 (`~/Downloads/MaxAct-HAE-issue-data.zip`: the runs of
+2025-09-17, 10-02 and 10-08, each with HAE's unmodified `get_workouts` and `get_health_metrics`
+replies and a Strava GPX with a privacy zone removed). Two export defects, behind 18 and 19, on every
+HAE path (MCP, manual JSON and GPX): Workout-app heart rate came as one average per ~10-minute series
+sample, and interval workouts' routes as one interval's piece, exactly one entry of `activities`
+(index 3 of 28, 2 of 20, 2 of 8). Re-measured on the fixed HAE with the package's arguments
+(`includeRoutes`, `includeMetadata`, `"seconds"`), same workout ids:
+
+| Run | Route then → now | Heart rate then → now |
+|---|---|---|
+| 2025-09-17 | 28 pts (1%) → 2,444 pts, 100% | 5 → 523 at 5 s |
+| 2025-10-02 | 27 pts (1%) → 2,862 pts, 100% | 5 → 556 at 5 s |
+| 2025-10-08 | 58 pts (3%) → 1,806 pts, 100% | 3 → 353 at 5 s |
+
+Against Strava's track at the same second: median 0–3 m, max under 10 m; route lengths within 2% of
+the workout distance. MaxAct's workarounds (heart rate from `get_health_metrics`, routes from Strava)
+stay: they only run on sparse or partial data, so they're inert on the fixed export and still cover
+an older HAE.
 
 **22. ~~Flag data that was repaired.~~ — done 2026-10-15, confirmed by the user.** — each saved
 series now records its repairs (`SeriesProvenance`: route from which Strava activity and what the
@@ -1504,6 +1524,16 @@ and remove over a selection; and that a workout with no flag changes issues no `
 ---
 
 ## 8. Change log
+
+- **2026-12-23** — **Issue 21 closed: HAE's export fix works.** The three runs in the data package
+  now come back whole (routes 100% of the workout, heart rate at 5 s; details in §2). The HAE update
+  also brought: **a new CA** (the old pin no longer verifies; reload it from HAE's server settings),
+  a server certificate valid one year instead of ten, and **HTTPS replies cut short** — the phone
+  announces a `Content-Length`, sends less and closes (141,252 → 130,978 bytes on every try for the
+  last week's listing; a 3.7 MB detail once in five). curl and `LiveTLSTests` fail alike
+  ("network connection lost"); over HTTP the same requests came through whole 6 of 6 and
+  `LiveTLSTests` passed. macOS's curl can't parse the new certificate's `notBefore`; MaxAct's pinning
+  accepts it.
 
 - **2026-10-28** — **HTTPS checked at home** (10.0.0.158). HAE had issued a new server certificate
   naming the home IP, signed by the same CA. `LiveTLSTests` passed with the CA saved at work:
